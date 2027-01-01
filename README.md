@@ -8,6 +8,7 @@ Aplikasi web yang bisa dipasang di Android dan iPhone. Ada tiga jendela: Rumah (
 ## Isi
 
 - `index.html`: tampilan dan hitungan
+- `xlsx.js`: pembuat file Excel
 - `config.js`: sambungan ke Firebase
 - `firestore.rules`: aturan keamanan, disalin ke Firebase Console
 - `firebase/`: pustaka Firebase dan `data.js` untuk menyimpan data

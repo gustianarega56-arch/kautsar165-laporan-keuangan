@@ -1,5 +1,5 @@
 // Menyimpan aplikasi di HP supaya tetap terbuka tanpa internet.
-const C='kautsar-2',FILES=['./','config.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable.png','firebase/data.js','firebase/firebase-app.js','firebase/firebase-auth.js','firebase/firebase-firestore.js'];
+const C='kautsar-3',FILES=['./','config.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable.png','xlsx.js','firebase/data.js','firebase/firebase-app.js','firebase/firebase-auth.js','firebase/firebase-firestore.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

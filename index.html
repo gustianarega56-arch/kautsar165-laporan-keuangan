@@ -2,7 +2,7 @@
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kautsar 165 Cell</title>
-<meta name="claude:search" content="Rekap keuangan harian toko HP Kautsar 165 Cell. Setiap hari isi pendapatan service, penjualan dan laba aksesoris, laba voucher dan pulsa, pengeluaran, serta total pendapatan cash dan transfer; ada tiga jendela di bawah: rekap harian seminggu, rekap per minggu dengan total sebulan, dan akun. Dibuka dengan logo toko, lalu tampilan HP berwarna biru dengan tombol kuning. Nama lain: buku kas, rekap harian, laporan mingguan.">
+<meta name="claude:search" content="Rekap keuangan harian toko HP Kautsar 165 Cell. Setiap hari isi pendapatan service, penjualan dan laba aksesoris, laba voucher dan pulsa, pengeluaran, serta total pendapatan cash dan transfer; ada tiga jendela di bawah: rekap harian seminggu, rekap per minggu dengan total sebulan, dan akun. Dibuka dengan logo toko, lalu tampilan HP berwarna biru dengan tombol kuning. Semua data bisa diunduh ke Excel. Nama lain: buku kas, rekap harian, laporan mingguan.">
 <link rel="manifest" href="manifest.webmanifest"><!--pwa-->
 <link rel="apple-touch-icon" href="icon-180.png"><!--pwa-->
 <meta name="apple-mobile-web-app-title" content="Kautsar 165"><!--pwa-->
@@ -65,7 +65,7 @@ dialog h2{margin:0;display:flex;justify-content:space-between;align-items:center
 <section id="week"><h2 id="ph"></h2><div class="two cash"><p>Uang cash<b id="tC"></b></p><p>Uang transfer<b id="tT"></b></p></div><p class="sum"><span>Cash + transfer</span><span id="tP"></span></p><h2 id="rh"></h2><div id="list"></div><button id="send"></button></section>
 <section id="acc" hidden><p class="who"><span id="ini" aria-hidden="true"></span><span><b id="nm"></b><span class="soft" id="ml"></span></span></p>
 <form id="nf" novalidate><label>Nama akun<input id="nn" maxlength="40" autocomplete="name" placeholder="Contoh: Kautsar 165"></label><p class="err" id="ne" role="alert" hidden></p><button class="go" id="ns">Simpan nama</button></form>
-<button class="ln" id="chg">Ganti kata sandi</button><button class="ln neg" id="out">Keluar dari akun</button></section>
+<button class="ln" id="xls">Unduh semua data ke Excel</button><p class="err" id="xe" role="alert" hidden></p><button class="ln" id="chg">Ganti kata sandi</button><button class="ln neg" id="out">Keluar dari akun</button></section>
 </main>
 <footer id="foot"><div class="in"><button class="go" id="add">Isi rekap hari ini</button>
 <nav id="tabs"><button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Rumah</button><button data-v="month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 17v-3M12 17v-4M16 17v-2"/></svg>Bulanan</button><button data-v="acc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg>Akun</button></nav></div></footer>
@@ -172,6 +172,32 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||seen===tod
 // ---- penyimpanan di dalam Claude
 async function claudeDb(){const c=await window.claude.use('db');if(!c)return null;
   return{watch:(a,b,f,e)=>c.collection('harian').where('date','>=',a).where('date','<=',b).limit(40).onSnapshot(s=>f(s.docs.map(x=>[x.id,x.data()]),s.metadata.fromCache),e),put:(d,x)=>c.doc('harian/'+d).set(x),del:d=>c.doc('harian/'+d).delete()}}
+// ---- unduh Excel: lembar Harian (semua catatan) dan Bulanan (total per bulan)
+const COLS=[['Pendapatan service',x=>x.s],['Jual aksesoris',x=>x.a],['Laba aksesoris',x=>x.l],['Laba voucher dan pulsa',x=>x.v],['Pengeluaran',x=>x.k],['Laba bersih',net],['Uang cash',x=>x.c],['Uang transfer',x=>x.t],['Total pendapatan',x=>x.c+x.t]];
+async function excel(){
+  const{xlsx,serial,col}=await import('./xlsx.js'),all=(await db.all()).filter(([,x])=>x&&x.s!==undefined).map(([d,x])=>[d,clean(x)]).sort((a,b)=>a[0]<b[0]?-1:1);
+  if(!all.length)throw{msg:'Belum ada catatan untuk diunduh.'};
+  const head=a=>a.map(v=>({v,s:1})),sum=(n,pre)=>[...pre,...COLS.map(([,f],i)=>({v:all.reduce((t,[,x])=>t+f(x),0),s:4,f:`SUM(${col(i+pre.length)}2:${col(i+pre.length)}${n+1})`}))];
+  const m={};for(const[d,x]of all){const k=d.slice(0,7),t=m[k]??={n:0,x:clean({})};t.n++;F.forEach(i=>t.x[i]+=x[i])}
+  const M=Object.entries(m),w=COLS.map(()=>16);
+  return new File([xlsx([
+    {name:'Harian',widths:[12,10,...w,36],rows:[head(['Tanggal','Hari',...COLS.map(c=>c[0]),'Keterangan']),...all.map(([d,x])=>[{v:serial(d),s:2},{v:fd(d,{weekday:'long'})},...COLS.map(([,f])=>({v:f(x),s:3})),{v:x.n}]),sum(all.length,[{v:'Total',s:4},{v:''}])]},
+    {name:'Bulanan',widths:[18,12,...w],rows:[head(['Bulan','Hari terisi',...COLS.map(c=>c[0])]),...M.map(([k,t])=>[{v:fd(k+'-01',{month:'long',year:'numeric'})},{v:t.n,s:3},...COLS.map(([,f])=>({v:f(t.x),s:3}))]),sum(M.length,[{v:'Total',s:4},{v:all.length,s:4,f:`SUM(B2:B${M.length+1})`}])]}
+  ])],'kautsar-165-'+today()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+let file=null;
+$('xls').onclick=async()=>{
+  const b=$('xls'),er=m=>{$('xe').textContent=m;$('xe').hidden=!m},reset=()=>{file=null;b.textContent='Unduh semua data ke Excel'};er('');
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  try{
+    if(!file){b.disabled=true;b.textContent='Menyiapkan file…';let t;file=await Promise.race([excel(),new Promise((_,n)=>t=setTimeout(()=>n({code:'unavailable'}),20000))]).finally(()=>clearTimeout(t))}
+    if(ios&&navigator.canShare?.({files:[file]})){
+      // iPhone: simpan lewat menu Bagikan. Kalau ketukannya sudah kedaluwarsa, minta ketuk sekali lagi.
+      try{await navigator.share({files:[file]});reset()}catch(e){if(e.name==='NotAllowedError')b.textContent='File siap, ketuk lagi untuk menyimpan';else if(e.name==='AbortError')reset();else throw e}
+    }else{const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('File Excel diunduh: '+file.name);reset()}
+  }catch(e){reset();er(e?.msg||(e?.code==='unavailable'||!navigator.onLine?'Butuh internet untuk mengunduh. Coba lagi saat online.':'File belum berhasil dibuat. Coba lagi.'))}
+  b.disabled=false;
+};
 // ---- versi instal: Firebase
 const gate=on=>{$('login').hidden=!on;$('foot').hidden=on;if(on){for(const i of['sum','week','acc'])$(i).hidden=true}else draw()};
 const who=(n,e)=>{$('nm').textContent=n||'Belum ada nama';$('ml').textContent=e||'';$('ini').textContent=(n||e||'K').trim()[0].toUpperCase()};
@@ -187,7 +213,7 @@ async function firebaseApp(){
   $('out').onclick=()=>A.signOut();
   $('chg').onclick=async()=>{try{await A.reset($('ml').textContent);toast('Tautan ganti kata sandi dikirim ke email')}catch(x){toast(AE[x.code]||'Belum terkirim. Coba lagi.')}};
   $('nf').onsubmit=async e=>{e.preventDefault();const n=$('nn').value.trim(),er=m=>{$('ne').textContent=m;$('ne').hidden=!m};if(!n)return er('Isi nama akunnya dulu.');er('');$('ns').disabled=true;try{await A.setName(n);who(n,$('ml').textContent);toast('Nama akun tersimpan')}catch(x){er(AE[x.code]||'Belum tersimpan. Coba lagi.')}$('ns').disabled=false};
-  A.onUser(d=>{unsub?.();unsub=null;db=d;view='home';wk=monday(today());mo=today().slice(0,7);gate(!d);$('pw').value='';if(d){who(d.name,d.email);$('nn').value=d.name||'';load()}});
+  A.onUser(d=>{unsub?.();unsub=null;db=d;file=null;$('xls').textContent='Unduh semua data ke Excel';$('xe').hidden=true;view='home';wk=monday(today());mo=today().slice(0,7);gate(!d);$('pw').value='';if(d){who(d.name,d.email);$('nn').value=d.name||'';load()}});
 }
 const start=s=>{
   if(s?.wk)wk=s.wk;draw();
