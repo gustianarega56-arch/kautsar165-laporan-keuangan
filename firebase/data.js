@@ -1,5 +1,5 @@
 import {initializeApp} from './firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,connectAuthEmulator} from './firebase-auth.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,updateProfile,signOut,connectAuthEmulator} from './firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,query,where,onSnapshot,setDoc,deleteDoc,connectFirestoreEmulator} from './firebase-firestore.js';
 // Data tiap akun: toko/{uid}/harian/{tanggal}
 export function connect(cfg){
@@ -9,5 +9,5 @@ export function connect(cfg){
   const store=uid=>{const col=collection(fs,'toko',uid,'harian');return{offline:true,
     watch:(a,b,next,err)=>onSnapshot(query(col,where('date','>=',a),where('date','<=',b)),{includeMetadataChanges:true},s=>next(s.docs.map(d=>[d.id,d.data()]),s.metadata.fromCache),err),
     put:(d,x)=>setDoc(doc(col,d),x),del:d=>deleteDoc(doc(col,d))}};
-  return{onUser:f=>onAuthStateChanged(auth,u=>f(u?store(u.uid):null)),signIn:(e,p)=>signInWithEmailAndPassword(auth,e,p),signUp:(e,p)=>createUserWithEmailAndPassword(auth,e,p),reset:e=>sendPasswordResetEmail(auth,e),signOut:()=>signOut(auth)};
+  return{onUser:f=>onAuthStateChanged(auth,u=>f(u?{...store(u.uid),name:u.displayName,email:u.email}:null)),signIn:(e,p)=>signInWithEmailAndPassword(auth,e,p),signUp:(e,p)=>createUserWithEmailAndPassword(auth,e,p),setName:n=>updateProfile(auth.currentUser,{displayName:n}),reset:e=>sendPasswordResetEmail(auth,e),signOut:()=>signOut(auth)};
 }
